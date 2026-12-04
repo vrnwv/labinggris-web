@@ -29,6 +29,18 @@ const norm = (s) =>
       [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
     }
     return shuffled;
+  },
+  testMilestones = (total) => {
+    if (total < 4) return "";
+    const questions = [
+      ...new Set([0.25, 0.5, 0.75].map((part) => Math.ceil(total * part))),
+    ];
+    return `<div class="test-milestones" aria-label="Progress checkpoints">${questions
+      .map(
+        (question, i) =>
+          `<span class="test-milestone" data-milestone="${question}"><i aria-hidden="true">✦</i><small>${["Warm-up", "Halfway", "Almost"][i]}</small></span>`,
+      )
+      .join("")}</div>`;
   };
 const ytIds = (v) => {
   const value = String(v || ""),
@@ -208,10 +220,10 @@ async function materi(id) {
     ? `<section class="lesson-video"><h2>${E(m.videoTitle || "Lesson video")}</h2><div class="vid-grid">${videos.map((video, i) => `<div class="vid"><iframe src="https://www.youtube.com/embed/${video}" title="${E(m.videoTitle || `Video ${i + 1}: ${m.title}`)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`).join("")}</div></section>`
     : "";
   const quizMarkup = quiz.length
-    ? `<section class="lesson-quiz"><div class="lesson-quiz-heading"><h2>Check your understanding</h2><p>${quiz.length} multiple-choice questions with randomized question and answer order.</p></div><form data-f="lessonQuiz" data-material="${E(m.id)}">${quiz
+    ? `<section class="lesson-quiz"><div class="lesson-quiz-heading"><h2>Check your understanding</h2><p>One question at a time. Your answers stay here as you go.</p></div><form class="lesson-quiz-form one-question-form" data-one-question data-f="lessonQuiz" data-material="${E(m.id)}" data-active-question="0"><div class="test-progress" aria-label="Practice progress"><div class="test-progress-top"><span class="test-step-label">QUESTION 1 OF ${quiz.length}</span><span class="test-progress-caption">Small steps, strong grammar ✨</span></div><div class="test-progress-track" role="progressbar" aria-label="Practice progress" aria-valuemin="0" aria-valuemax="${quiz.length}" aria-valuenow="1"><span style="width:${(1 / quiz.length) * 100}%"></span></div>${testMilestones(quiz.length)}</div><div class="test-cheer" role="status" aria-live="polite"><svg viewBox="0 0 96 96" focusable="false" aria-hidden="true"><path class="cheer-spark" d="M17 25l2.2 6.8L26 34l-6.8 2.2L17 43l-2.2-6.8L8 34l6.8-2.2L17 25zm61 27l1.8 5.2L85 59l-5.2 1.8L78 66l-1.8-5.2L71 59l5.2-1.8L78 52z"/><path class="cheer-star" d="M48 13l7.2 20.8L76 41l-20.8 7.2L48 69l-7.2-20.8L20 41l20.8-7.2L48 13z"/><circle class="cheer-dot" cx="70" cy="23" r="4"/><circle class="cheer-dot" cx="29" cy="67" r="3"/></svg><span>You’ve got this!</span></div>${quiz
         .map(
           (question, i) =>
-            `<fieldset data-id="${E(question.id)}"><legend>${i + 1}. ${E(question.text)}</legend>${shuf(
+            `<fieldset data-id="${E(question.id)}" data-question-index="${i}"${i === 0 ? "" : " hidden"}><legend tabindex="-1"><span class="test-question-number">${String(i + 1).padStart(2, "0")}</span>${E(question.text)}</legend>${shuf(
               question.options || [],
             )
               .map(
@@ -220,7 +232,7 @@ async function materi(id) {
               )
               .join("")}<p class="lesson-question-feedback" role="status" aria-live="polite"></p></fieldset>`,
         )
-        .join("")}<button type="submit">Check answers</button><p class="lesson-quiz-result" role="status" aria-live="polite"></p></form></section>`
+        .join("")}<div class="test-navigation"><button class="ghost test-previous" type="button" data-test-nav="previous" disabled>← Previous</button><span class="test-answered" aria-live="polite">0 of ${quiz.length} answered</span><button class="test-next" type="button" data-test-nav="next">Next question →</button><button class="test-finish hide" type="submit">Check answers ✓</button></div><p class="err" role="status" aria-live="polite"></p><p class="lesson-quiz-result" role="status" aria-live="polite"></p></form></section>`
     : "";
   const actions = read
     ? `<div class="completion-actions"><a class="completion-secondary" href="#/">Back to dashboard</a><a class="completion-primary" href="${continueHref}">${continueLabel} →</a></div>`
@@ -252,10 +264,11 @@ async function tes(kind) {
       : [];
   const qs = shufQuestions(available, previousOrder);
   if (!qs.length) return '<section class="gate-card"><h1>No questions available</h1><p>Please check back later.</p><a class="back-link" href="#/">Back to dashboard</a></section>';
-  return `<section class="page-section test-page"><a class="back-link" href="#/">← Dashboard</a><div class="page-heading"><p class="eyebrow">${kind === "pre" ? "STEP 01" : "STEP 03"}</p><h1>${kind === "pre" ? "Pre-test" : "Post-test"}</h1><p>Questions are randomized, and the post-test uses a different order. Number of questions: ${qs.length}.</p></div><form class="test-form" data-f="test" data-kind="${kind}">${qs
+  const testName = kind === "pre" ? "Pre-test" : "Post-test";
+  return `<section class="page-section test-page"><a class="back-link" href="#/">← Dashboard</a><div class="page-heading"><p class="eyebrow">${kind === "pre" ? "STEP 01" : "STEP 03"}</p><h1>${testName}</h1><p>One question at a time. Take a breath, trust what you know, and keep going.</p></div><form class="test-form one-question-form" data-one-question data-f="test" data-kind="${kind}" data-active-question="0"><div class="test-progress" aria-label="Test progress"><div class="test-progress-top"><span class="test-step-label">QUESTION 1 OF ${qs.length}</span><span class="test-progress-caption">Every answer is a step forward ✨</span></div><div class="test-progress-track" role="progressbar" aria-label="Test progress" aria-valuemin="0" aria-valuemax="${qs.length}" aria-valuenow="1"><span style="width:${(1 / qs.length) * 100}%"></span></div>${testMilestones(qs.length)}</div><div class="test-cheer" role="status" aria-live="polite"><svg viewBox="0 0 96 96" focusable="false" aria-hidden="true"><path class="cheer-spark" d="M17 25l2.2 6.8L26 34l-6.8 2.2L17 43l-2.2-6.8L8 34l6.8-2.2L17 25zm61 27l1.8 5.2L85 59l-5.2 1.8L78 66l-1.8-5.2L71 59l5.2-1.8L78 52z"/><path class="cheer-star" d="M48 13l7.2 20.8L76 41l-20.8 7.2L48 69l-7.2-20.8L20 41l20.8-7.2L48 13z"/><circle class="cheer-dot" cx="70" cy="23" r="4"/><circle class="cheer-dot" cx="29" cy="67" r="3"/></svg><span>${kind === "pre" ? "You’ve got this!" : "Look how far you’ve come!"}</span></div>${qs
     .map(
       (q, i) =>
-        `<fieldset data-id="${q.id}"><legend>${i + 1}. ${E(q.text)}</legend>` +
+        `<fieldset data-id="${E(q.id)}" data-question-index="${i}"${i === 0 ? "" : " hidden"}><legend tabindex="-1"><span class="test-question-number">${String(i + 1).padStart(2, "0")}</span>${E(q.text)}</legend>` +
         (q.type === "mc"
           ? shuf(q.options)
               .map(
@@ -275,7 +288,7 @@ async function tes(kind) {
                 .join("")}</div></div>`) +
         `</fieldset>`,
     )
-    .join("")}<div class="test-submit"><p>Review your answers before submitting.</p><button>Submit answers</button></div><p class="err"></p></form></section>`;
+    .join("")}<div class="test-navigation"><button class="ghost test-previous" type="button" data-test-nav="previous" disabled>← Previous</button><span class="test-answered" aria-live="polite">0 of ${qs.length} answered</span><button class="test-next" type="button" data-test-nav="next">Next question →</button><button class="test-finish hide" type="submit">Finish test ✓</button></div><p class="err" role="status" aria-live="polite"></p></form></section>`;
 }
 async function hasil() {
   await load();
@@ -426,6 +439,108 @@ document.addEventListener("input", (event) => {
 document.addEventListener("change", (event) => {
   if (event.target.matches("[data-student-status]")) filterStudentRecords();
 });
+function testQuestionAnswered(field) {
+  if (field.querySelector('input[type="radio"]'))
+    return Boolean(field.querySelector('input[type="radio"]:checked'));
+  const order = field.querySelector(".ord");
+  if (order) {
+    const question = C.qs.find((item) => item.id === field.dataset.id);
+    return (
+      Boolean(question) &&
+      order.querySelectorAll(".ans .chip").length ===
+        question.answer.split(/\s+/).length
+    );
+  }
+  return Boolean(field.querySelector('input:not([type="radio"])').value.trim());
+}
+function updateTestAnswerCount(form) {
+  const fields = [...form.querySelectorAll(
+      ".one-question-form fieldset[data-question-index]",
+    )],
+    answered = fields.filter(testQuestionAnswered).length;
+  form.querySelector(".test-answered").textContent =
+    `${answered} of ${fields.length} answered`;
+  form.querySelectorAll(".test-milestone").forEach((milestone) => {
+    const reached = answered >= Number(milestone.dataset.milestone);
+    milestone.classList.toggle("is-reached", reached);
+    milestone.setAttribute(
+      "aria-label",
+      reached
+        ? `${milestone.querySelector("small").textContent} checkpoint reached`
+        : `${milestone.querySelector("small").textContent} checkpoint`,
+    );
+  });
+}
+document.addEventListener("input", (event) => {
+  const form = event.target.closest("form[data-one-question]");
+  if (form) updateTestAnswerCount(form);
+});
+document.addEventListener("change", (event) => {
+  const form = event.target.closest("form[data-one-question]");
+  if (form) updateTestAnswerCount(form);
+});
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-test-nav]");
+  if (!button) return;
+  const form = button.closest("form[data-one-question]");
+  if (!form) return;
+  const fields = [...form.querySelectorAll(
+    ".one-question-form fieldset[data-question-index]",
+  )];
+  const current = Number(form.dataset.activeQuestion);
+  const err = form.querySelector(".err");
+  const cheers = [
+    "Nice work — keep that momentum!",
+    "One step closer. You’re doing great!",
+    "Look at you go! Keep it up!",
+    "Steady progress is still progress ✨",
+  ];
+  const completed = fields.filter(testQuestionAnswered).length,
+    checkpoint = form.querySelector(
+      `.test-milestone[data-milestone="${completed}"]`,
+    );
+  let next = current;
+
+  if (button.dataset.testNav === "next") {
+    if (!testQuestionAnswered(fields[current])) {
+      err.textContent = "Choose or enter an answer before continuing.";
+      return;
+    }
+    next = Math.min(current + 1, fields.length - 1);
+  } else {
+    next = Math.max(current - 1, 0);
+  }
+
+  err.textContent = "";
+  fields.forEach((field, index) => {
+    field.hidden = index !== next;
+  });
+  form.dataset.activeQuestion = String(next);
+  form.querySelector(".test-step-label").textContent =
+    `QUESTION ${next + 1} OF ${fields.length}`;
+  const progress = form.querySelector(".test-progress-track");
+  progress.setAttribute("aria-valuenow", String(next + 1));
+  progress.firstElementChild.style.width =
+    `${((next + 1) / fields.length) * 100}%`;
+  form.querySelector(".test-previous").disabled = next === 0;
+  form.querySelector(".test-next").classList.toggle(
+    "hide",
+    next === fields.length - 1,
+  );
+  form.querySelector(".test-finish").classList.toggle(
+    "hide",
+    next !== fields.length - 1,
+  );
+  form.querySelector(".test-cheer span").textContent =
+    button.dataset.testNav === "next" && checkpoint
+      ? `${checkpoint.querySelector("small").textContent} checkpoint unlocked! ✨`
+      : cheers[next % cheers.length];
+  updateTestAnswerCount(form);
+  fields[next].classList.remove("question-enter");
+  void fields[next].offsetWidth;
+  fields[next].classList.add("question-enter");
+  fields[next].querySelector("legend").focus();
+});
 document.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target,
@@ -467,10 +582,25 @@ document.addEventListener("submit", async (e) => {
           ? "Correct!"
           : `Not quite. Correct answer: ${question.answer}.`;
       });
+      fields.forEach((field) => {
+        field.hidden = false;
+      });
+      f.querySelector(".test-navigation").classList.add("hide");
+      f.querySelector(".test-progress").classList.add("hide");
+      f.querySelector(".test-cheer").classList.add("hide");
       const result = f.querySelector(".lesson-quiz-result");
       result.textContent = `Score ${score}/${fields.length}.`;
+      result.classList.toggle("is-perfect", score === fields.length);
+      if (score === fields.length) result.textContent = `Perfect round! ${score}/${fields.length} ✨`;
       return;
     } else if (k === "test") {
+      const currentQuestion = f.querySelector(
+        `fieldset[data-question-index="${f.dataset.activeQuestion}"]`,
+      );
+      if (!currentQuestion || !testQuestionAnswered(currentQuestion)) {
+        if (m) m.textContent = "Choose or enter an answer before finishing.";
+        return;
+      }
       const kind = f.dataset.kind,
         qs = [...f.querySelectorAll("fieldset")].map((x) =>
           C.qs.find((q) => q.id === x.dataset.id),
@@ -569,6 +699,8 @@ document.addEventListener("click", async (e) => {
     o.querySelector(
       b.parentNode.className === "pool" ? ".ans" : ".pool",
     ).append(b);
+    const form = b.closest("form[data-one-question]");
+    if (form) updateTestAnswerCount(form);
   }
   if (a === "seed") {
     if (b.dataset.confirmSeed !== "true") {
